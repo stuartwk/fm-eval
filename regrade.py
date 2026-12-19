@@ -9,8 +9,7 @@ Usage: .venv/bin/python regrade.py results/<file>.jsonl
 import json
 import sys
 
-from harness import apply_edit, grade, load_tasks
-from run_eval import clean_output
+from harness import apply_edit, clean_output, grade, load_tasks
 
 
 def main():

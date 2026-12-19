@@ -10,7 +10,7 @@ import textwrap
 import unittest
 from unittest import mock
 
-from harness import routes_function, unwired_handlers, wire_handler
+from harness import clean_output, routes_function, unwired_handlers, wire_handler
 
 try:
     import run_eval
@@ -147,7 +147,6 @@ class TestWire(unittest.TestCase):
                 ask.assert_not_called()
 
 
-@unittest.skipIf(run_eval is None, "needs apple_fm_sdk")
 class TestCleanOutput(unittest.TestCase):
     def test_strips_wrappers(self):
         body = "package shop\n\nfunc a() {}"
@@ -162,19 +161,19 @@ class TestCleanOutput(unittest.TestCase):
         }
         for name, (text, removed) in cases.items():
             with self.subTest(name):
-                self.assertEqual(run_eval.clean_output(text), (body + "\n", removed))
+                self.assertEqual(clean_output(text), (body + "\n", removed))
 
     def test_keeps_fences_and_delimiters_inside_the_file(self):
         body = 'package shop\n\nconst doc = `\n```\n=== x ===\n`\n\nfunc a() {}'
-        self.assertEqual(run_eval.clean_output(body), (body + "\n", []))
+        self.assertEqual(clean_output(body), (body + "\n", []))
 
     def test_does_not_strip_prose(self):
         # Prose around the code is recorded as a failure, not cleaned up.
         text = "Here is the file:\n```go\npackage shop\n```"
-        self.assertEqual(run_eval.clean_output(text), ("Here is the file:\n```go\npackage shop\n", ["fence"]))
+        self.assertEqual(clean_output(text), ("Here is the file:\n```go\npackage shop\n", ["fence"]))
 
     def test_empty_output(self):
-        self.assertEqual(run_eval.clean_output("```\n```"), ("\n", ["fence"]))
+        self.assertEqual(clean_output("```\n```"), ("\n", ["fence"]))
 
 
 if __name__ == "__main__":

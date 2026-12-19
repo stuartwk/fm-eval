@@ -1,0 +1,20 @@
+[project]
+name = "fm-eval"
+version = "0.1.0"
+description = "Measures Apple's on-device Foundation Model on small coding tasks in existing codebases"
+requires-python = ">=3.11"
+dependencies = ["apple-fm-sdk==0.2.3"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py311"
+# The model is shown the fixtures, and hidden tests and solutions are graded
+# against them: reformatting any of these would change prompts or grading.
+extend-exclude = ["fixtures", "hidden", "solutions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests embed Go source, which is tab-indented, in Python strings.
+"tests/*" = ["E101", "W191"]
