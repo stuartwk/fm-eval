@@ -67,6 +67,7 @@ from harness import (
     ROOT,
     WIRING,
     apply_edit,
+    clean_output,
     compile_errors,
     diagnose,
     fixup,
@@ -273,33 +274,6 @@ async def fit_prompt(model, task, skill, previous, style="full", edit_format="fu
         if tokens <= budget or not paths:
             return prompt, tokens, paths
         paths.pop()
-
-
-def clean_output(text):
-    """Removes wrappers the model adds around the file: markdown code fences
-    and the "=== path ===" delimiters used in the prompt, in any combination
-    at the start or end. Returns (content, list of what was removed)."""
-    lines = text.strip("\n").split("\n")
-    removed = set()
-    changed = True
-    while changed and lines:
-        changed = False
-        for idx in (0, -1):
-            line = lines[idx].strip() if lines else ""
-            kind = None
-            if line.startswith("```"):
-                kind = "fence"
-            elif line.startswith("=== ") and line.endswith(" ==="):
-                kind = "delimiter"
-            elif line == "":
-                kind = "blank"
-            if kind:
-                lines.pop(idx)
-                if kind != "blank":
-                    removed.add(kind)
-                changed = True
-                break
-    return "\n".join(lines) + "\n", sorted(removed)
 
 
 # ---------------------------------------------------------------- model

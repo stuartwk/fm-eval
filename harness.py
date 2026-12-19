@@ -193,6 +193,33 @@ def python_merge(task, base, snippet, merge="additive"):
     return merged, None
 
 
+def clean_output(text):
+    """Removes wrappers the model adds around the file: markdown code fences
+    and the "=== path ===" delimiters used in the prompt, in any combination
+    at the start or end. Returns (content, list of what was removed)."""
+    lines = text.strip("\n").split("\n")
+    removed = set()
+    changed = True
+    while changed and lines:
+        changed = False
+        for idx in (0, -1):
+            line = lines[idx].strip() if lines else ""
+            kind = None
+            if line.startswith("```"):
+                kind = "fence"
+            elif line.startswith("=== ") and line.endswith(" ==="):
+                kind = "delimiter"
+            elif line == "":
+                kind = "blank"
+            if kind:
+                lines.pop(idx)
+                if kind != "blank":
+                    removed.add(kind)
+                changed = True
+                break
+    return "\n".join(lines) + "\n", sorted(removed)
+
+
 def apply_edit(task, text, edit_format, merge="additive"):
     """Turns cleaned model output into the full target file.
 

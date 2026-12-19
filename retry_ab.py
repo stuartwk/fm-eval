@@ -24,8 +24,8 @@ from pathlib import Path
 
 import apple_fm_sdk as fm
 
-from harness import ROOT, diagnose, generated_api, grade, load_tasks, repair
-from run_eval import MAX_ATTEMPTS, clean_output, run_attempt, wire
+from harness import ROOT, clean_output, diagnose, generated_api, grade, load_tasks, repair
+from run_eval import MAX_ATTEMPTS, run_attempt, wire
 
 
 def skill_text(skills, task):

@@ -43,6 +43,7 @@ from harness import (
     TEST_TIMEOUT,
     balance_braces,
     blank_unused,
+    clean_output,
     compile_errors,
     compile_only,
     fixture_dir,
@@ -55,7 +56,7 @@ from harness import (
     run_tests,
     summarize_failure,
 )
-from run_eval import GEN_TIMEOUT, clean_output, wire
+from run_eval import GEN_TIMEOUT, wire
 
 MAX_WRITES = 6
 MAX_REQUESTS = 6

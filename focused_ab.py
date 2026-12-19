@@ -21,8 +21,8 @@ from datetime import datetime
 
 import apple_fm_sdk as fm
 
-from harness import ROOT, apply_edit, grade, load_tasks, read_fixture, repair
-from run_eval import GEN_TIMEOUT, clean_output, wire
+from harness import ROOT, apply_edit, clean_output, grade, load_tasks, read_fixture, repair
+from run_eval import GEN_TIMEOUT, wire
 
 # task id -> (declarations being changed, related declarations), each as
 # (fixture file, name). Methods are named by method name only.
