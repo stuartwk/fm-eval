@@ -254,7 +254,8 @@ None of these differences is real: the 95% intervals overlap, and on
 
 Each run writes a timestamped JSONL file to `results/` with every prompt
 size, output, status and log tail. The recorded runs behind the numbers
-above are committed there.
+above are committed there; [`results/README.md`](results/README.md) maps each file to
+the finding it supports.
 
 | Script | Purpose |
 |---|---|
