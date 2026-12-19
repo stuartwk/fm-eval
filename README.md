@@ -1,5 +1,7 @@
 # fm-eval
 
+[![CI](https://github.com/stuartwk/fm-eval/actions/workflows/ci.yml/badge.svg)](https://github.com/stuartwk/fm-eval/actions/workflows/ci.yml)
+
 Can Apple's on-device Foundation Model power a coding agent like Claude Code?
 
 This repo measures how well the on-device model (through Apple's Python SDK,
