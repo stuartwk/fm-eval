@@ -81,7 +81,13 @@ def task_changes(old, new):
 
 
 def build_key(entry):
-    return entry["os_build"], entry["sdk_version"]
+    """What a build is: the OS build, the FoundationModels framework version
+    (None for entries recorded before it was logged), and the SDK version."""
+    return entry["os_build"], entry.get("framework_version"), entry["sdk_version"]
+
+
+def build_label(entry):
+    return f"{entry['os_build']}/fw {entry.get('framework_version') or '?'}/SDK {entry['sdk_version']}"
 
 
 # ---------------------------------------------------------------- recording
@@ -143,6 +149,7 @@ def record(path, config, regrade=False, edit_format=None):
         "sampling": header.get("sampling", "default"),
         "os_version": header["os"]["ProductVersion"],
         "os_build": header["os"]["BuildVersion"],
+        "framework_version": header.get("framework_version"),
         "sdk_version": header["sdk_version"],
         "context_size": header["context_size"],
         "regraded": regrade,
@@ -152,7 +159,7 @@ def record(path, config, regrade=False, edit_format=None):
         f.write(json.dumps(entry) + "\n")
     k, n = score(results)
     print(f"recorded {config} ({entry['sampling']}) on macOS {entry['os_version']} ({entry['os_build']}), "
-          f"SDK {entry['sdk_version']}: {k}/{n}")
+          f"framework {entry['framework_version'] or '?'}, SDK {entry['sdk_version']}: {k}/{n}")
 
 
 def run_suite(configs, samplings):
@@ -195,14 +202,15 @@ def compare(entries, only=None):
             k, n = score(e["results"])
             lo, hi = wilson(k, n)
             note = "  (regraded)" if e["regraded"] else ""
-            print(f"  macOS {e['os_version']:8s} {e['os_build']:8s} SDK {e['sdk_version']:6s} "
+            print(f"  macOS {e['os_version']:8s} {e['os_build']:8s} fw {e.get('framework_version') or '?':10s} "
+                  f"SDK {e['sdk_version']:6s} "
                   f"ctx {e['context_size']}  {k}/{n} ({k / n:.0%}, 95% CI {lo:.0%} to {hi:.0%}){note}")
         if len(builds) < 2:
             continue
         old = [e for e in es if build_key(e) == builds[-2]][-1]
         new = [e for e in es if build_key(e) == builds[-1]][-1]
         rows = task_changes(old["results"], new["results"])
-        print(f"  changed tasks, {old['os_build']} -> {new['os_build']}: {len(rows) or 'none'}")
+        print(f"  changed tasks, {build_label(old)} -> {build_label(new)}: {len(rows) or 'none'}")
         for task, a, b in rows:
             print(f"    {task:34s} {a:>5s} -> {b}")
 

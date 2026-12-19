@@ -1,6 +1,6 @@
 import unittest
 
-from track import build_key, score, task_changes, wilson
+from track import build_key, build_label, score, task_changes, wilson
 
 
 class TestTrack(unittest.TestCase):
@@ -26,7 +26,15 @@ class TestTrack(unittest.TestCase):
         self.assertEqual(task_changes({"t": [True, True, True]}, {"t": [True]}), [])
 
     def test_build_key(self):
-        self.assertEqual(build_key({"os_build": "26C62", "sdk_version": "0.2.1", "x": 1}), ("26C62", "0.2.1"))
+        entry = {"os_build": "26C62", "framework_version": "2.2.12.2", "sdk_version": "0.2.1", "x": 1}
+        self.assertEqual(build_key(entry), ("26C62", "2.2.12.2", "0.2.1"))
+        self.assertEqual(build_label(entry), "26C62/fw 2.2.12.2/SDK 0.2.1")
+
+    def test_entries_without_a_framework_version_are_their_own_build(self):
+        old = {"os_build": "26A434", "sdk_version": "0.2.1"}
+        self.assertEqual(build_key(old), ("26A434", None, "0.2.1"))
+        self.assertEqual(build_label(old), "26A434/fw ?/SDK 0.2.1")
+        self.assertNotEqual(build_key(old), build_key({**old, "framework_version": "2.2.12.2"}))
 
 
 if __name__ == "__main__":

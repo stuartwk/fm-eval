@@ -52,6 +52,7 @@ import asyncio
 import importlib.metadata
 import json
 import platform
+import plistlib
 import re
 import subprocess
 import sys
@@ -317,6 +318,19 @@ async def generate(model, task, prompt, options, output_mode):
 # ---------------------------------------------------------------- run
 
 
+FRAMEWORK_PLIST = Path("/System/Library/Frameworks/FoundationModels.framework/Resources/Info.plist")
+
+
+def framework_version():
+    """The installed FoundationModels framework's CFBundleVersion, or None.
+    The model and the framework ship with the OS; the SDK only wraps them."""
+    try:
+        with open(FRAMEWORK_PLIST, "rb") as f:
+            return plistlib.load(f).get("CFBundleVersion")
+    except (OSError, plistlib.InvalidFileException):
+        return None
+
+
 def environment(args, model):
     sw = subprocess.run(["sw_vers"], capture_output=True, text=True).stdout
     os_info = dict(line.split(":\t", 1) for line in sw.strip().splitlines() if ":\t" in line)
@@ -324,6 +338,7 @@ def environment(args, model):
         "os": {k: v.strip() for k, v in os_info.items()},
         "machine": platform.machine(),
         "sdk_version": importlib.metadata.version("apple-fm-sdk"),
+        "framework_version": framework_version(),
         "context_size": model.context_size,
         "sampling": "greedy" if args.greedy else "default",
         "temperature": args.temperature,

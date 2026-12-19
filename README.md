@@ -158,7 +158,7 @@ Code, and that file doubled as its working instructions.
 ## Requirements
 
 - macOS 27 on Apple silicon with Apple Intelligence enabled
-- Python 3.11+ with `apple-fm-sdk` 0.2.1
+- Python 3.11+ with `apple-fm-sdk` 0.2.3 (results before 2026-12-19 used 0.2.1)
 - Go 1.25 (for the Go fixture and the `tools/` helpers, which the harness
   builds on first use)
 
@@ -220,9 +220,23 @@ the one before it.
 .venv/bin/python track.py record results/<file>.jsonl --config go-best --regrade
 ```
 
-Greedy runs are the ones to compare across builds: greedy output does not
-vary from run to run, so a change in score means the model changed. With 54
-samples, default sampling alone can move the score by about 10 points.
+A build is the OS build, the FoundationModels framework version, and the
+SDK version. The model and the framework ship with the OS; the SDK is a thin
+Python wrapper around the framework.
+
+Greedy runs are the ones to compare across builds. Greedy output is
+byte-identical from run to run (checked on all 36 tasks), so any change
+means the model or framework changed. With 54 samples, default sampling
+alone moves the score by several points between identical builds.
+
+| Build | Go | Python |
+|---|---|---|
+| macOS 27.0.1, SDK 0.2.1 | 23/54 | 27/54 |
+| macOS 27.3, SDK 0.2.1 | 25/54 | 26/54 |
+| macOS 27.3, SDK 0.2.3 | 21/54 | 26/54 |
+
+None of these differences is real: the 95% intervals overlap, and on
+27.3 greedy output was byte-identical across SDK 0.2.1 and 0.2.3.
 
 Each run writes a timestamped JSONL file to `results/` with every prompt
 size, output, status and log tail. The recorded runs behind the numbers

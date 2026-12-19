@@ -8,7 +8,10 @@ a future on-device coding agent harness, so the numbers and failure
 categories are the deliverable, not polish.
 
 ## Environment
-- Python SDK lives in `.venv/` (apple-fm-sdk 0.2.1). Run with `.venv/bin/python`.
+- Python SDK lives in `.venv/` (apple-fm-sdk 0.2.3 since 2026-12-19; 0.2.1
+  before). The SDK is a ctypes wrapper around
+  /System/Library/Frameworks/FoundationModels.framework; the model and
+  framework ship with the OS. Run with `.venv/bin/python`.
 - Model context window: 8192 tokens, shared by prompt and output
   (`SystemLanguageModel().context_size`). Count tokens with
   `await model.token_count(prompt)`, not character estimates. Verified:
@@ -334,6 +337,19 @@ model's tests against mutants, for when existing tests would catch them.
   every Go config before; py-test-order-store also passed once. Greedy
   baselines for future builds: Go 7/18, Python 9/18 (20261219-154427,
   -155121). Greedy determinism within a build is not yet checked.
+- SDK update (2026-12-19, same OS build 26C62, framework 2.2.12.2):
+  apple-fm-sdk 0.2.1 -> 0.2.3. Greedy outputs byte-identical across SDKs
+  on all 36 tasks, and byte-identical between two greedy runs on 0.2.1, so
+  greedy is deterministic within a build and the SDK does not change
+  generation. Default sampling: Go 25 -> 21/54, Python 26 -> 26/54, which
+  is therefore pure sampling noise (4 tasks, 7 points, between identical
+  builds). Track builds with greedy runs. History entries now record the
+  framework's CFBundleVersion; the 26C62 entries were filled in as
+  2.2.12.2 afterwards (the OS build did not change that day), the 27.0.1
+  ones are unknown. The model assets
+  (/System/Library/AssetsV2/com_apple_MobileAsset_UAF_FM_GenerativeModels)
+  are not readable. A separate com_apple_MobileAsset_UAF_FM_CodeLM asset
+  exists there; neither the SDK nor fm exposes it.
 - Negative result (2026-10-06): a did-you-mean rename repair (unknown
   attribute or identifier -> closest valid name) fired 7 times on recorded
   outputs and rescued 0: each renamed call was still wrong (missing
