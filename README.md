@@ -158,7 +158,7 @@ Code, and that file doubled as its working instructions.
 ## Requirements
 
 - macOS 27 on Apple silicon with Apple Intelligence enabled
-- Python 3.11+ with `apple-fm-sdk` 0.2.1
+- Python 3.11+ with `apple-fm-sdk` 0.2.3 (results before 2026-12-19 used 0.2.1)
 - Go 1.25 (for the Go fixture and the `tools/` helpers, which the harness
   builds on first use)
 
@@ -166,6 +166,7 @@ Code, and that file doubled as its working instructions.
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python verify_tasks.py      # sanity check the task set
+.venv/bin/python -m unittest discover -s tests -t .   # harness unit tests, no model needed
 ```
 
 ## Running
@@ -202,6 +203,41 @@ python3 -m venv .venv
 .venv/bin/python recipes.py --heldout --runs 3 --fallback results/<that run>.jsonl
 ```
 
+### Tracking OS updates
+
+The model ships with macOS, so an OS update can change the results with no
+change to this repo. `track.py` keeps one line per tracked run in
+`results/history.jsonl` (OS version and build, SDK version, context size,
+config, sampling, pass/fail per task and run) and compares each build with
+the one before it.
+
+```sh
+# after an update: run the best Go and Python configs, greedy and default
+.venv/bin/python track.py run
+# score per build with a 95% interval, plus every task whose pass rate changed
+.venv/bin/python track.py compare
+# add an older result file, applying the current harness to its outputs
+.venv/bin/python track.py record results/<file>.jsonl --config go-best --regrade
+```
+
+A build is the OS build, the FoundationModels framework version, and the
+SDK version. The model and the framework ship with the OS; the SDK is a thin
+Python wrapper around the framework.
+
+Greedy runs are the ones to compare across builds. Greedy output is
+byte-identical from run to run (checked on all 36 tasks), so any change
+means the model or framework changed. With 54 samples, default sampling
+alone moves the score by several points between identical builds.
+
+| Build | Go | Python |
+|---|---|---|
+| macOS 27.0.1, SDK 0.2.1 | 23/54 | 27/54 |
+| macOS 27.3, SDK 0.2.1 | 25/54 | 26/54 |
+| macOS 27.3, SDK 0.2.3 | 21/54 | 26/54 |
+
+None of these differences is real: the 95% intervals overlap, and on
+27.3 greedy output was byte-identical across SDK 0.2.1 and 0.2.3.
+
 Each run writes a timestamped JSONL file to `results/` with every prompt
 size, output, status and log tail. The recorded runs behind the numbers
 above are committed there.
@@ -212,6 +248,7 @@ above are committed there.
 | `harness.py` | Task loading, grading, merge, repair, wiring, diagnosis. |
 | `verify_tasks.py` | Checks solutions pass and fixtures fail. |
 | `regrade.py` | Regrades recorded outputs after a harness change. |
+| `track.py` | Records runs per OS and SDK build and compares each build with the last. |
 | `retry_ab.py` | Compares retry styles on the same failed first attempts. |
 | `tag_failures.py` | Heuristic failure tags per config and tier. |
 | `recipes.py` | Edit recipes: the model routes and fills slots, the harness writes the code. |

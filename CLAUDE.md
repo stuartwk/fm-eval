@@ -8,7 +8,10 @@ a future on-device coding agent harness, so the numbers and failure
 categories are the deliverable, not polish.
 
 ## Environment
-- Python SDK lives in `.venv/` (apple-fm-sdk 0.2.1). Run with `.venv/bin/python`.
+- Python SDK lives in `.venv/` (apple-fm-sdk 0.2.3 since 2026-12-19; 0.2.1
+  before). The SDK is a ctypes wrapper around
+  /System/Library/Frameworks/FoundationModels.framework; the model and
+  framework ship with the OS. Run with `.venv/bin/python`.
 - Model context window: 8192 tokens, shared by prompt and output
   (`SystemLanguageModel().context_size`). Count tokens with
   `await model.token_count(prompt)`, not character estimates. Verified:
@@ -69,6 +72,10 @@ are plain functions over the fixture's own request and response types.
 - tool_agent.py      Tool-calling agent (lookup, write_code, try_request), one
                      subprocess per session.
 - regrade.py         Regrades recorded outputs after a harness fix.
+- track.py           Per-build history (results/history.jsonl): run the
+                     suite after each OS or SDK update, then compare.
+- tests/             Unit tests for the harness scripts (no model needed):
+                     `.venv/bin/python -m unittest discover -s tests -t .`
 - tag_failures.py    Heuristic failure tags per config and tier; spot-check
                      with --show TAG before trusting the counts.
 - skills/            Skill files for `--skill` (repeatable; `auto` adds an
@@ -319,6 +326,30 @@ model's tests against mutants, for when existing tests would catch them.
   writes across three sessions on user-orders) and overflow again, since
   the prompt alone takes 3.2K to 5.6K of the 8K window. More context does
   not help; the model does not use feedback.
+- OS update (2026-12-19, track.py, results/history.jsonl): best configs
+  re-run on macOS 27.3 (26C62), SDK 0.2.1 unchanged, against 27.0.1
+  (26A434, backfilled by regrading 20261005-203213 and -214103, which
+  reproduced 23/54 and 27/54). Go 23/54 -> 25/54, Python 27/54 -> 26/54,
+  95% intervals overlap almost entirely: no measurable change. Context is
+  still 8192. Every per-task change is one run in three, which is sampling
+  noise at this size. The one qualitative change: health-handler (a new
+  file) passed 1/3 in both languages, where new-file handlers were 0/18 in
+  every Go config before; py-test-order-store also passed once. Greedy
+  baselines for future builds: Go 7/18, Python 9/18 (20261219-154427,
+  -155121). Greedy determinism within a build is not yet checked.
+- SDK update (2026-12-19, same OS build 26C62, framework 2.2.12.2):
+  apple-fm-sdk 0.2.1 -> 0.2.3. Greedy outputs byte-identical across SDKs
+  on all 36 tasks, and byte-identical between two greedy runs on 0.2.1, so
+  greedy is deterministic within a build and the SDK does not change
+  generation. Default sampling: Go 25 -> 21/54, Python 26 -> 26/54, which
+  is therefore pure sampling noise (4 tasks, 7 points, between identical
+  builds). Track builds with greedy runs. History entries now record the
+  framework's CFBundleVersion; the 26C62 entries were filled in as
+  2.2.12.2 afterwards (the OS build did not change that day), the 27.0.1
+  ones are unknown. The model assets
+  (/System/Library/AssetsV2/com_apple_MobileAsset_UAF_FM_GenerativeModels)
+  are not readable. A separate com_apple_MobileAsset_UAF_FM_CodeLM asset
+  exists there; neither the SDK nor fm exposes it.
 - Negative result (2026-10-06): a did-you-mean rename repair (unknown
   attribute or identifier -> closest valid name) fired 7 times on recorded
   outputs and rescued 0: each renamed call was still wrong (missing

@@ -538,9 +538,8 @@ def wire_handler(task, content, handler, pattern, repoint=True):
     # Insert after the last registration line (or at the end of the body).
     idx = max((i for i, l in enumerate(lines) if w["registered"].search(l)), default=len(lines) - 1)
     lines.insert(idx + 1, line)
-    new_body = "\n".join(lines) + "\n"
-    if task["lang"] == "python" and body.endswith("\n\n"):
-        new_body += "\n"
+    # Keep the body's trailing newlines (Python's blank lines before the next def).
+    new_body = "\n".join(lines) + (body[len(body.rstrip("\n")):] or "\n")
     return content[:m.start(2)] + new_body + content[m.end(2):], f"wired {pattern} -> {handler}"
 
 
