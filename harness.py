@@ -166,7 +166,7 @@ def python_merge(task, base, snippet, merge="additive"):
                     snip.pop(k, None)
                 lines_out += [text_of(st) for st in node.body if key(st) in snip]
                 header = "\n".join(blines[span(bnode)[0] - 1:bnode.body[0].lineno - 1])
-                text = header + "\n" + "\n".join(indent + l for l in lines_out)
+                text = header + "\n" + "\n".join(indent + ln for ln in lines_out)
             replacements.append((span(bnode), text))
         else:
             appended.append(text)
@@ -191,6 +191,33 @@ def python_merge(task, base, snippet, merge="additive"):
     except SyntaxError as e:
         return None, f"merged file: {e}"
     return merged, None
+
+
+def clean_output(text):
+    """Removes wrappers the model adds around the file: markdown code fences
+    and the "=== path ===" delimiters used in the prompt, in any combination
+    at the start or end. Returns (content, list of what was removed)."""
+    lines = text.strip("\n").split("\n")
+    removed = set()
+    changed = True
+    while changed and lines:
+        changed = False
+        for idx in (0, -1):
+            line = lines[idx].strip() if lines else ""
+            kind = None
+            if line.startswith("```"):
+                kind = "fence"
+            elif line.startswith("=== ") and line.endswith(" ==="):
+                kind = "delimiter"
+            elif line == "":
+                kind = "blank"
+            if kind:
+                lines.pop(idx)
+                if kind != "blank":
+                    removed.add(kind)
+                changed = True
+                break
+    return "\n".join(lines) + "\n", sorted(removed)
 
 
 def apply_edit(task, text, edit_format, merge="additive"):
@@ -536,7 +563,7 @@ def wire_handler(task, content, handler, pattern, repoint=True):
     line = w["line"].format(pattern=pattern, handler=handler)
     lines = body.rstrip("\n").split("\n")
     # Insert after the last registration line (or at the end of the body).
-    idx = max((i for i, l in enumerate(lines) if w["registered"].search(l)), default=len(lines) - 1)
+    idx = max((i for i, ln in enumerate(lines) if w["registered"].search(ln)), default=len(lines) - 1)
     lines.insert(idx + 1, line)
     # Keep the body's trailing newlines (Python's blank lines before the next def).
     new_body = "\n".join(lines) + (body[len(body.rstrip("\n")):] or "\n")
@@ -576,7 +603,7 @@ def summarize_failure(task, result):
         return (f"Your tests all passed even when {replaced} was replaced by a deliberately broken "
                 "version, so they miss a real bug. Make the assertions stricter.")
     if task["lang"] == "python":
-        heads = [l.strip() for l in log.splitlines() if l.startswith(("FAIL:", "ERROR:"))]
+        heads = [ln.strip() for ln in log.splitlines() if ln.startswith(("FAIL:", "ERROR:"))]
         errs = [f"- {f} line {n}: {msg}" for f, n, msg in python_errors(log)]
         head = ("Your tests fail against the correct implementation, so some expected values are wrong:"
                 if status == "fail_on_correct" else "Some tests fail:")
@@ -617,7 +644,7 @@ def _signatures(task):
                 if m.group(1):
                     by_type.setdefault(m.group(1), []).append(sig)
             for m in re.finditer(r"^type (\w+) struct \{(.*?)^\}", src, re.M | re.S):
-                fields = "; ".join(" ".join(l.split()[:2]) for l in m.group(2).strip().splitlines() if l.strip())
+                fields = "; ".join(" ".join(ln.split()[:2]) for ln in m.group(2).strip().splitlines() if ln.strip())
                 by_name.setdefault(m.group(1), []).append(f"type {m.group(1)} struct {{ {fields} }}")
                 by_type.setdefault(m.group(1), []).insert(0, f"fields: {fields}")
     else:
@@ -681,7 +708,7 @@ def diagnose(task, content, result):
             seen.add(key)
             out.extend(lines)
 
-    for f, n, msg in compile_errors(task, log):
+    for _, n, msg in compile_errors(task, log):
         if task["lang"] == "go":
             if m := re.search(r"type \*?(\w+)(?:\[\w+\])? has no field or method (\w+)", msg):
                 add(("members", m.group(1)), [f"- {m.group(1)} has no {m.group(2)}. Its real fields and methods are:"]

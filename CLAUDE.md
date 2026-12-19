@@ -76,6 +76,8 @@ are plain functions over the fixture's own request and response types.
                      suite after each OS or SDK update, then compare.
 - tests/             Unit tests for the harness scripts (no model needed):
                      `.venv/bin/python -m unittest discover -s tests -t .`
+- .github/workflows/ci.yml  Lint (ruff, config in pyproject.toml), unit
+                     tests and verify_tasks on Linux. Model runs stay local.
 - tag_failures.py    Heuristic failure tags per config and tier; spot-check
                      with --show TAG before trusting the counts.
 - skills/            Skill files for `--skill` (repeatable; `auto` adds an

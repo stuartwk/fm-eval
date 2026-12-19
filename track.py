@@ -109,8 +109,8 @@ async def regrade_results(path, edit_format):
     """task -> [passed per run] after applying the current harness to first attempts."""
     import apple_fm_sdk as fm
 
-    from harness import grade, load_tasks, repair
-    from run_eval import clean_output, wire
+    from harness import clean_output, grade, load_tasks, repair
+    from run_eval import wire
 
     model = fm.SystemLanguageModel()
     tasks = {t["id"]: t for t in load_tasks() + load_tasks(heldout=True)}

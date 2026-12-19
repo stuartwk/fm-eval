@@ -1,0 +1,42 @@
+# Checks that need no model: the harness unit tests, lint, and task
+# verification (every reference solution passes its hidden test and every
+# untouched fixture fails it). Evaluation runs need Apple's on-device model
+# and run locally on macOS only.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+          cache: false
+
+      - name: Install tools
+        run: |
+          go install golang.org/x/tools/cmd/goimports@v0.49.0  # newest x/tools that supports Go 1.25
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          pip install ruff==0.17.8
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Unit tests
+        run: python -m unittest discover -s tests -t . -v
+
+      - name: Verify tasks
+        run: |
+          python verify_tasks.py
+          python verify_tasks.py --heldout
