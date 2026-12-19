@@ -116,7 +116,7 @@ async def main():
     diagnosed = [s.get("diagnosed") for s in seeds]
     print(f"\nSeeds with a diagnosis: {sum(diagnosed)}/{len(seeds)}. Rescues on those:")
     for style in styles:
-        rs = [p for (_, p), d in zip(rescued[style], diagnosed) if d]
+        rs = [p for (_, p), d in zip(rescued[style], diagnosed, strict=True) if d]
         print(f"{style:10s} {sum(1 for p in rs if p)}/{len(rs)}")
     print("\nPer task (rescues / seeds):")
     for tid in sorted({s["task"]["id"] for s in seeds}):

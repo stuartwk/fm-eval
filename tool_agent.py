@@ -37,10 +37,24 @@ from pathlib import Path
 import apple_fm_sdk as fm
 
 from best_of_n import seed_text
-
 from focused_ab import extract
-from harness import (ROOT, TEST_TIMEOUT, balance_braces, blank_unused, compile_errors, compile_only, fixture_dir, fixup,
-                     generated_api, grade, load_tasks, merge_into, read_fixture, run_tests, summarize_failure)
+from harness import (
+    ROOT,
+    TEST_TIMEOUT,
+    balance_braces,
+    blank_unused,
+    compile_errors,
+    compile_only,
+    fixture_dir,
+    fixup,
+    generated_api,
+    grade,
+    load_tasks,
+    merge_into,
+    read_fixture,
+    run_tests,
+    summarize_failure,
+)
 from run_eval import GEN_TIMEOUT, clean_output, wire
 
 MAX_WRITES = 6
@@ -339,7 +353,9 @@ def tools_for(agent):
         async def call(self, args):
             method = args.value(str, for_property="method")
             path = args.value(str, for_property="path")
-            opt = lambda key, typ, default: _value(args, key, typ, default)
+            def opt(key, typ, default):
+                return _value(args, key, typ, default)
+
             body, status = opt("body", str, ""), opt("expect_status", int, None)
             contains, ids = opt("expect_in_body", str, ""), opt("expect_ids", list, [])
             out = await asyncio.to_thread(agent.try_request, method, path, body, status, contains, ids)
@@ -395,12 +411,25 @@ def handoff_notes(state, tried):
         lines.append("Requests that did not match the task the last time you tried them:\n" + "\n".join(mism[:3]))
     for c in writes:
         if not c["result"].endswith("tests pass."):
-            first = next((l for l in c["result"].splitlines()[1:] if l.startswith("- ")), "")
+            first = next((ln for ln in c["result"].splitlines()[1:] if ln.startswith("- ")), "")
             if first and first not in tried:
                 tried.append(first)
     if tried:
         lines.append("Errors earlier writes ran into (do not repeat them):\n" + "\n".join(tried[-4:]))
     return "\n".join(lines) or "No progress yet."
+
+
+def call_mark(call):
+    """One-character-ish trail mark per tool call, for the console summary."""
+    if call["tool"] == "restart":
+        return "|"
+    if call["tool"] == "lookup":
+        return "L"
+    if call["tool"] == "try_request":
+        return "R!" if "MISMATCH" in call["result"] else "R"
+    if call["result"].endswith("tests pass."):
+        return "w+"
+    return "w?" if "asks for things" in call["result"] else "w-"
 
 
 def session_done(state):
@@ -519,8 +548,7 @@ async def main():
                    "handoffs": notes, "wiring": wiring, "graded": content, "log_tail": result["log_tail"]}
             log.write(json.dumps(rec) + "\n")
             log.flush()
-            trail = " ".join("|" if c["tool"] == "restart" else "L" if c["tool"] == "lookup" else ("R!" if "MISMATCH" in c["result"] else "R") if c["tool"] == "try_request" else "w+" if c["result"].endswith("tests pass.") else
-                             "w?" if "asks for things" in c["result"] else "w-" for c in calls)
+            trail = " ".join(call_mark(c) for c in calls)
             print(f"{task['id']:32s} run {run} {tokens:5d} tok {secs:6.1f}s  {result['status']:10s} s{len(sessions)} "
                   f"[{trail}]{'  ERR ' + err[:60] if err else ''}", flush=True)
     n = len(tasks) * args.runs

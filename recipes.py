@@ -34,7 +34,7 @@ def func_body(src, name):
     """(start, end) line indexes of top-level func name, or None."""
     lines = src.splitlines()
     head = re.compile(rf"^func (\([^)]*\) )?{name}\(")
-    start = next((i for i, l in enumerate(lines) if head.match(l)), None)
+    start = next((i for i, ln in enumerate(lines) if head.match(ln)), None)
     if start is None:
         return None
     end = next(j for j in range(start, len(lines)) if lines[j] == "}")
@@ -271,7 +271,7 @@ class ListQueryFilter:
                  *check, f"\tfiltered := []{item}{{}}", f"\tfor _, it := range {var} {{", f"\t\tif {keep} {{",
                  "\t\t\tfiltered = append(filtered, it)", "\t\t}", "\t}", f"\t{var} = filtered", "}"]
         lines[at] = lines[at].replace(call, var)
-        return insert_lines("\n".join(lines), at, [indent + l for l in block])
+        return insert_lines("\n".join(lines), at, [indent + ln for ln in block])
 
     def describe(self, s):
         item, field = s["field"].split(".")
