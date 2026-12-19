@@ -166,6 +166,7 @@ Code, and that file doubled as its working instructions.
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python verify_tasks.py      # sanity check the task set
+.venv/bin/python -m unittest discover -s tests -t .   # harness unit tests, no model needed
 ```
 
 ## Running
@@ -202,6 +203,27 @@ python3 -m venv .venv
 .venv/bin/python recipes.py --heldout --runs 3 --fallback results/<that run>.jsonl
 ```
 
+### Tracking OS updates
+
+The model ships with macOS, so an OS update can change the results with no
+change to this repo. `track.py` keeps one line per tracked run in
+`results/history.jsonl` (OS version and build, SDK version, context size,
+config, sampling, pass/fail per task and run) and compares each build with
+the one before it.
+
+```sh
+# after an update: run the best Go and Python configs, greedy and default
+.venv/bin/python track.py run
+# score per build with a 95% interval, plus every task whose pass rate changed
+.venv/bin/python track.py compare
+# add an older result file, applying the current harness to its outputs
+.venv/bin/python track.py record results/<file>.jsonl --config go-best --regrade
+```
+
+Greedy runs are the ones to compare across builds: greedy output does not
+vary from run to run, so a change in score means the model changed. With 54
+samples, default sampling alone can move the score by about 10 points.
+
 Each run writes a timestamped JSONL file to `results/` with every prompt
 size, output, status and log tail. The recorded runs behind the numbers
 above are committed there.
@@ -212,6 +234,7 @@ above are committed there.
 | `harness.py` | Task loading, grading, merge, repair, wiring, diagnosis. |
 | `verify_tasks.py` | Checks solutions pass and fixtures fail. |
 | `regrade.py` | Regrades recorded outputs after a harness change. |
+| `track.py` | Records runs per OS and SDK build and compares each build with the last. |
 | `retry_ab.py` | Compares retry styles on the same failed first attempts. |
 | `tag_failures.py` | Heuristic failure tags per config and tier. |
 | `recipes.py` | Edit recipes: the model routes and fills slots, the harness writes the code. |
