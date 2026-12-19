@@ -71,10 +71,10 @@ def extract(src, name):
     or of the const/var block that contains it."""
     lines = src.splitlines()
     head = re.compile(rf"^(func (\([^)]*\) )?{name}[\[(]|type {name}\b|(const|var) {name}\b)")
-    start = next((i for i, l in enumerate(lines) if head.match(l)), None)
+    start = next((i for i, ln in enumerate(lines) if head.match(ln)), None)
     if start is None:  # inside a const ( ... ) block
         member = re.compile(rf"^\t{name}\b")
-        i = next(i for i, l in enumerate(lines) if member.match(l))
+        i = next(i for i, ln in enumerate(lines) if member.match(ln))
         start = max(j for j in range(i) if re.match(r"^(const|var) \($", lines[j]))
     end = start
     if lines[start].rstrip().endswith(("{", "(")):
@@ -86,7 +86,9 @@ def extract(src, name):
 
 def focused_prompt(task):
     change, related = FOCUS[task["id"]]
-    block = lambda decls: "\n\n".join(f"// from {f}\n{extract(read_fixture(task, f), n)}" for f, n in decls)
+    def block(decls):
+        return "\n\n".join(f"// from {f}\n{extract(read_fixture(task, f), n)}" for f, n in decls)
+
     parts = [f"## Task\n{task['instruction'].strip()}\n",
              "## Relevant existing code (package shop)\n" + block(related) + "\n"]
     if task["kind"] == "modify":

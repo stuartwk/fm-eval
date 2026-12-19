@@ -63,8 +63,24 @@ from pathlib import Path
 
 import apple_fm_sdk as fm
 
-from harness import (ROOT, WIRING, apply_edit, compile_errors, diagnose, fixup, generated_api, grade, load_tasks, merge_into,
-                     read_fixture, repair, routes_function, summarize_failure, unwired_handlers, wire_handler)
+from harness import (
+    ROOT,
+    WIRING,
+    apply_edit,
+    compile_errors,
+    diagnose,
+    fixup,
+    generated_api,
+    grade,
+    load_tasks,
+    merge_into,
+    read_fixture,
+    repair,
+    routes_function,
+    summarize_failure,
+    unwired_handlers,
+    wire_handler,
+)
 
 MAX_ATTEMPTS = 3
 GEN_TIMEOUT = 300  # seconds per generation
@@ -102,7 +118,6 @@ Which route (HTTP method and path pattern) should {handler} be registered under?
 async def ask_route(model, task, content, handler):
     """Asks, in a fresh session with guided generation, which route pattern
     an unwired handler belongs to. Returns the pattern or None."""
-    w = harness_wiring(task)
     fn = routes_function(task, content)
     m = re.search(rf"^(?:func \(s \*Server\) |def ){handler}\(.*?(?=^\S)", content + "\nX", re.M | re.S)
     prompt = ROUTE_QUESTION.format(instruction=task["instruction"].strip(), target=task["target"],
@@ -157,10 +172,6 @@ class SourceFile:
 
 
 # ---------------------------------------------------------------- prompts
-
-
-def harness_wiring(task):
-    return WIRING.get(task["lang"])
 
 
 def file_block(path, text):
@@ -307,7 +318,7 @@ async def generate(model, task, prompt, options, output_mode):
             return result.content, None, None
         text = await asyncio.wait_for(session.respond(prompt, options=options), GEN_TIMEOUT)
         return text, None, None
-    except asyncio.TimeoutError:
+    except TimeoutError:
         return None, "GenerationTimeout", f"no response after {GEN_TIMEOUT}s"
     except fm.FoundationModelsError as e:
         return None, type(e).__name__, str(e)
@@ -376,7 +387,9 @@ async def run_attempt(model, options, task, prompt_args, output_mode, use_fixup,
         return rec, None, None
 
     text, removed = clean_output(raw)
-    merge_fail = lambda err: {"status": "merge_fail", "log_tail": err, "full_log": err}
+    def merge_fail(err):
+        return {"status": "merge_fail", "log_tail": err, "full_log": err}
+
     if style == "patch" and previous is not None:
         # The reply holds only changed declarations: merge it into the
         # previous attempt, then treat the result as a whole file.
@@ -532,7 +545,8 @@ async def main():
         env = environment(args, model)
         log({"type": "run", "started": datetime.now().isoformat(), "tasks": [t["id"] for t in tasks],
              "runs": args.runs, **env})
-        print(f"Logging to {out_path.relative_to(ROOT)}  (sampling={env['sampling']}, output={args.output}, retry={args.retry_style}, fixup={args.fixup}, edit={args.edit_format})")
+        print(f"Logging to {out_path.relative_to(ROOT)}  (sampling={env['sampling']}, output={args.output}, "
+              f"retry={args.retry_style}, fixup={args.fixup}, edit={args.edit_format})")
 
         outcomes = []
         for run_idx in range(1, args.runs + 1):

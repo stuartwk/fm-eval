@@ -29,7 +29,7 @@ from urllib.parse import quote
 
 import apple_fm_sdk as fm
 
-from harness import ROOT, TEST_TIMEOUT, fixture_dir, generated_api, load_tasks, read_fixture
+from harness import ROOT, TEST_TIMEOUT, fixture_dir, generated_api, load_tasks
 from run_eval import run_attempt
 
 # Tasks the recipes do not cover, so they rely on free generation.
@@ -62,7 +62,7 @@ and empty otherwise. expect_error_code is none for successful responses."""
 def seed_text():
     src = (ROOT / "fixtures" / "go" / "helpers_test.go").read_text()
     m = re.search(r"// newTestServer returns.*?:\n((?://.*\n)+)", src)
-    return "\n".join(l.removeprefix("//").strip() for l in m.group(1).splitlines() if l.strip("/ "))
+    return "\n".join(ln.removeprefix("//").strip() for ln in m.group(1).splitlines() if ln.strip("/ "))
 
 
 def check_schema(codes):
