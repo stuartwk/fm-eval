@@ -30,15 +30,21 @@ the numbers and the failure analysis are the point, not the tooling.
 
 ## Results
 
-pass@1 is first attempts only, 18 tasks x 3 runs per language.
+pass@1 is first attempts only, 18 tasks x 3 runs per language. Ranges are
+95% Wilson intervals.
 
 | Config | Go | Python |
 |---|---|---|
-| Baseline (model writes the whole file) | 10/54 (19%) | 16/54 (30%) |
-| Plus API cheat sheet ("skill") | 16/54 (30%) | 17/54 (31%) |
-| Best harness (merge + skill + repair + wiring) | **23/54 (43%)** | **27/54 (50%)** |
+| Baseline (model writes the whole file) | 10/54 (19%, 10 to 31%) | 16/54 (30%, 19 to 43%) |
+| Plus API cheat sheet ("skill") | 16/54 (30%, 19 to 43%) | 17/54 (31%, 21 to 45%) |
+| Best harness (merge + skill + repair + wiring) | **23/54 (43%, 30 to 56%)** | **27/54 (50%, 37 to 63%)** |
 | Best harness plus up to 2 fresh retries | ~27/54 (50%) | ~30/54 (56%) |
-| Edit recipes, falling back to the best harness | **33/54 (61%)** | not ported |
+| Edit recipes, falling back to the best harness | **33/54 (61%, 48 to 73%)** | not ported |
+
+With 54 samples the intervals are wide, and they are a little optimistic:
+the 54 are 18 tasks run 3 times, not 54 independent tasks. Differences
+between configs on the same samples are better judged pairwise, as for
+recipes below.
 
 ### Edit recipes: the model fills in a form, the harness writes the code
 
@@ -53,8 +59,14 @@ for anything no recipe covers.
 
 | Go, non-test tasks, 3 runs each | Best harness | Recipes |
 |---|---|---|
-| Original 15 tasks | 23/45 (51%) | **33/45 (73%)** |
-| 9 held-out tasks, written after the recipes were frozen | 8/27 (30%) | **16/27 (59%)** |
+| Original 15 tasks | 23/45 (51%, 37 to 65%) | **33/45 (73%, 59 to 84%)** |
+| 9 held-out tasks, written after the recipes were frozen | 8/27 (30%, 16 to 48%) | **16/27 (59%, 41 to 75%)** |
+
+The intervals overlap, but the comparison is paired: recipes fall back to
+the same recorded outputs, so each sample either keeps its result or
+changes. Recipes turned 10 failures into passes and no pass into a failure
+on the original tasks (sign test p = 0.002), and 8 to 0 on the held-out
+tasks (p = 0.008).
 
 - **The model is good at filling slots.** The 4 original tasks it never
   solved by writing code went from 1/12 to 11/12, and applied recipes
@@ -233,9 +245,9 @@ alone moves the score by several points between identical builds.
 
 | Build | Go | Python |
 |---|---|---|
-| macOS 27.0.1, SDK 0.2.1 | 23/54 | 27/54 |
-| macOS 27.3, SDK 0.2.1 | 25/54 | 26/54 |
-| macOS 27.3, SDK 0.2.3 | 21/54 | 26/54 |
+| macOS 27.0.1, SDK 0.2.1 | 23/54 (30 to 56%) | 27/54 (37 to 63%) |
+| macOS 27.3, SDK 0.2.1 | 25/54 (34 to 59%) | 26/54 (35 to 61%) |
+| macOS 27.3, SDK 0.2.3 | 21/54 (27 to 52%) | 26/54 (35 to 61%) |
 
 None of these differences is real: the 95% intervals overlap, and on
 27.3 greedy output was byte-identical across SDK 0.2.1 and 0.2.3.
