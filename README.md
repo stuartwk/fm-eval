@@ -85,6 +85,26 @@ tasks (p = 0.008).
 - The gain is limited to edit kinds with a recipe. Test-writing and new
   files still score 0.
 
+### Inline completion: not usable as editor autocomplete
+
+Could the model fill in code at the cursor, like autocomplete in Zed or VS
+Code? `complete.py` blanks out 1 or 3 lines of code in the hand-written
+solutions (86 spans whose removal fails the hidden tests), sends the text
+before and after the cursor, and grades the filled-in file with the hidden
+tests. Greedy, one run.
+
+| Prompt | 1 line | 3 lines | All | Latency (median, 90th pct) |
+|---|---|---|---|---|
+| The file being edited only, as an editor sends it | 5/58 (9%) | 0/28 | 5/86 (6%) | 0.8s, 1.8s |
+| Plus the hand-picked context files | 8/58 (14%) | 2/28 (7%) | 10/86 (12%) | 1.8s, 3.3s |
+
+Speed is fine for autocomplete; the completions are not. The model invents
+APIs (`http.Error`, `r.ParseForm()`, `s.totalUsers()`), ignores variables
+defined just above the cursor, gets simple logic wrong (`p.Stock - delta`
+for `+= delta`), and often skips the line at the cursor and writes the one
+after it. It has no fill-in-the-middle training, and the SDK has no
+completion API, so the request is a chat prompt with a `<CURSOR>` marker.
+
 ### Best-of-n and a tool-calling agent: neither beats the plain config
 
 Two attempts to let the model check its own work, on the Go non-test
@@ -264,6 +284,7 @@ the finding it supports.
 | `verify_tasks.py` | Checks solutions pass and fixtures fail. |
 | `regrade.py` | Regrades recorded outputs after a harness change. |
 | `track.py` | Records runs per OS and SDK build and compares each build with the last. |
+| `complete.py` | Inline completion at a cursor, graded by the hidden tests, with latency. |
 | `retry_ab.py` | Compares retry styles on the same failed first attempts. |
 | `tag_failures.py` | Heuristic failure tags per config and tier. |
 | `recipes.py` | Edit recipes: the model routes and fills slots, the harness writes the code. |
