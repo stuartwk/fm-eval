@@ -53,6 +53,13 @@ Console output: `full-run-console.txt` (Go), `python-run-console.txt`.
 | `retry-ab-20261010-101125` | 3-seed trial of the patch style |
 | `retry-ab-20261010-101716` | fresh vs patch on the same 58 seeds: 6 vs 1 rescued (`retry-patch-console.txt`) |
 
+## Inline completion (`complete.py`, 2026-12-20, greedy)
+
+| File | What | Result |
+|---|---|---|
+| `complete-20261220-173731` | 86 spans, the file being edited only | 5/86 |
+| `complete-20261220-174113` | Same spans plus the context files | 10/86 |
+
 ## Other experiments
 
 | File | What | Result |

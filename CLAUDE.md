@@ -72,6 +72,8 @@ are plain functions over the fixture's own request and response types.
 - tool_agent.py      Tool-calling agent (lookup, write_code, try_request), one
                      subprocess per session.
 - regrade.py         Regrades recorded outputs after a harness fix.
+- complete.py        Inline completion (autocomplete) eval: spans from the
+                     solutions, prefix + suffix prompt, hidden-test grading.
 - track.py           Per-build history (results/history.jsonl): run the
                      suite after each OS or SDK update, then compare.
 - tests/             Unit tests for the harness scripts (no model needed):
@@ -352,6 +354,19 @@ model's tests against mutants, for when existing tests would catch them.
   (/System/Library/AssetsV2/com_apple_MobileAsset_UAF_FM_GenerativeModels)
   are not readable. A separate com_apple_MobileAsset_UAF_FM_CodeLM asset
   exists there; neither the SDK nor fm exposes it.
+- Inline completion (2026-12-20, complete.py, results/complete-20261220-
+  173731 and -174113): can the model work as editor autocomplete (Zed,
+  VS Code)? 86 spans of 1 or 3 lines blanked out of code the solutions
+  add, kept only if removing them fails the hidden tests; prompt is the
+  file with a <CURSOR> marker (no FIM training, no completion API);
+  cleanup like an editor plugin (fences, echoed prefix or marker, overlap
+  with the suffix); greedy, max 256 tokens. File only: 5/86 (6%; 1 line
+  5/58, 3 lines 0/28), median 0.8s, p90 1.8s. Plus context files: 10/86
+  (12%), median 1.8s, p90 3.3s (prefill dominates; time to first token is
+  nearly the whole time). Fast enough, not good enough: invented APIs,
+  ignores variables just above the cursor, wrong simple logic, often
+  skips the cursor line and writes the next. Fixing a cleanup gap (echoed
+  <CURSOR>) and regrading changed no pass counts.
 - Negative result (2026-10-06): a did-you-mean rename repair (unknown
   attribute or identifier -> closest valid name) fired 7 times on recorded
   outputs and rescued 0: each renamed call was still wrong (missing
