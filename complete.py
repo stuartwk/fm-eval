@@ -8,8 +8,11 @@ something. The completion is cleaned up the way editor plugins do it
 (fences stripped, echoes of the line before the cursor and overlap with the
 code after it cut) and graded by the hidden tests.
 
-The model has no fill-in-the-middle training and the SDK has no completion
-API, so the request is a chat prompt with a <CURSOR> marker.
+Apple's model has no fill-in-the-middle training and the SDK has no
+completion API, so its request is a chat prompt with a <CURSOR> marker.
+--backend ollama instead sends the real prefix and suffix to a
+fill-in-the-middle model served by Ollama (default qwen2.5-coder:1.5b-base),
+with context files as comments before the prefix.
 
 Each completion logs pass/fail, exact match with the original lines, time
 to first token and total time. Greedy sampling, so one run is enough.
@@ -17,7 +20,8 @@ to first token and total time. Greedy sampling, so one run is enough.
 Usage:
     .venv/bin/python complete.py [--lang go] [--task ID] [--heldout]
                                  [--sizes 1,3] [--per-size 2] [--context]
-                                 [--list]
+                                 [--backend apple|ollama] [--model NAME]
+                                 [--list] [--regrade FILE]
 
 --context adds the task's hand-picked context files to the prompt (oracle
 context); without it the model sees only the file being edited.
@@ -32,6 +36,7 @@ import json
 import re
 import statistics
 import time
+import urllib.request
 from collections import defaultdict
 from datetime import datetime
 
@@ -184,28 +189,107 @@ def normalize(code):
     return " ".join(code.split())
 
 
-async def complete(model, prompt):
-    """Streams one completion. Returns (text, ttft, total, error)."""
-    import apple_fm_sdk as fm
-    session = fm.LanguageModelSession(instructions=INSTRUCTIONS, model=model)
-    options = fm.GenerationOptions(sampling=fm.SamplingMode.greedy(), maximum_response_tokens=MAX_TOKENS)
-    t0 = time.perf_counter()
-    ttft, text = None, ""
+class AppleBackend:
+    """Apple's on-device model through the SDK: a chat prompt with a cursor marker."""
 
-    async def run():
-        nonlocal ttft, text
-        async for snapshot in session.stream_response(prompt, options=options):
-            if ttft is None and snapshot.strip():
-                ttft = time.perf_counter() - t0
-            text = snapshot
+    def __init__(self):
+        import apple_fm_sdk as fm
 
-    try:
-        await asyncio.wait_for(run(), GEN_TIMEOUT)
-    except TimeoutError:
-        return text, ttft, time.perf_counter() - t0, "GenerationTimeout"
-    except Exception as e:  # keep the run going, record what happened
-        return text, ttft, time.perf_counter() - t0, type(e).__name__
-    return text, ttft, time.perf_counter() - t0, None
+        from run_eval import framework_version
+        self.fm = fm
+        self.model = fm.SystemLanguageModel()
+        available, reason = self.model.is_available()
+        if not available:
+            raise SystemExit(f"Model not available: {reason}")
+        self.info = {"backend": "apple", "framework_version": framework_version(),
+                     "context_size": self.model.context_size}
+
+    async def complete(self, span, context):
+        """Returns (raw text, ttft, total seconds, error, prompt tokens)."""
+        fm = self.fm
+        prompt = build_prompt(span, context)
+        prompt_tokens = await self.model.token_count(prompt)
+        session = fm.LanguageModelSession(instructions=INSTRUCTIONS, model=self.model)
+        options = fm.GenerationOptions(sampling=fm.SamplingMode.greedy(), maximum_response_tokens=MAX_TOKENS)
+        t0 = time.perf_counter()
+        ttft, text = None, ""
+
+        async def run():
+            nonlocal ttft, text
+            async for snapshot in session.stream_response(prompt, options=options):
+                if ttft is None and snapshot.strip():
+                    ttft = time.perf_counter() - t0
+                text = snapshot
+
+        try:
+            await asyncio.wait_for(run(), GEN_TIMEOUT)
+        except TimeoutError:
+            return text, ttft, time.perf_counter() - t0, "GenerationTimeout", prompt_tokens
+        except Exception as e:  # keep the run going, record what happened
+            return text, ttft, time.perf_counter() - t0, type(e).__name__, prompt_tokens
+        return text, ttft, time.perf_counter() - t0, None, prompt_tokens
+
+
+COMMENT = {"go": "//", "python": "#"}
+
+
+def fim_prefix(span, context):
+    """The prefix for a fill-in-the-middle model. Context files go first as
+    comments, the way editor plugins include other files."""
+    task = span["task"]
+    if not context:
+        return span["prefix"]
+    c = COMMENT[task["lang"]]
+    parts = []
+    for path in task["context"]:
+        text = read_fixture(task, path)
+        if text is not None:
+            parts.append(f"{c} Path: {path}\n" + "\n".join(f"{c} {ln}" if ln else c for ln in text.rstrip().split("\n")))
+    return "\n\n".join(parts + [f"{c} Path: {task['target']}\n" + span["prefix"]])
+
+
+class OllamaBackend:
+    """A model served by Ollama, through its fill-in-the-middle API (prompt plus suffix)."""
+
+    URL = "http://localhost:11434"
+
+    def __init__(self, model):
+        self.model = model
+        try:
+            with urllib.request.urlopen(f"{self.URL}/api/version", timeout=5) as r:
+                version = json.load(r)["version"]
+        except OSError as e:
+            raise SystemExit(f"Ollama is not running at {self.URL} ({e}); start it with: ollama serve") from e
+        self.info = {"backend": "ollama", "model": model, "ollama_version": version}
+        # Load the model once, so the first completion is not charged for it.
+        self._post({"model": model, "prompt": "", "keep_alive": "30m", "stream": False})
+
+    def _post(self, body):
+        req = urllib.request.Request(f"{self.URL}/api/generate", data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+        return urllib.request.urlopen(req, timeout=GEN_TIMEOUT)
+
+    def _stream(self, span, context):
+        body = {"model": self.model, "prompt": fim_prefix(span, context), "suffix": span["suffix"],
+                "stream": True, "keep_alive": "30m",
+                "options": {"temperature": 0, "seed": 0, "num_predict": MAX_TOKENS}}
+        t0 = time.perf_counter()
+        ttft, text, prompt_tokens = None, "", None
+        try:
+            with self._post(body) as r:
+                for line in r:
+                    chunk = json.loads(line)
+                    if ttft is None and chunk.get("response", "").strip():
+                        ttft = time.perf_counter() - t0
+                    text += chunk.get("response", "")
+                    if chunk.get("done"):
+                        prompt_tokens = chunk.get("prompt_eval_count")
+        except OSError as e:
+            return text, ttft, time.perf_counter() - t0, type(e).__name__, prompt_tokens
+        return text, ttft, time.perf_counter() - t0, None, prompt_tokens
+
+    async def complete(self, span, context):
+        return await asyncio.to_thread(self._stream, span, context)
 
 
 # ---------------------------------------------------------------- run
@@ -264,6 +348,8 @@ async def main():
     ap.add_argument("--per-size", type=int, default=2)
     ap.add_argument("--context", action="store_true", help="add the task's context files to the prompt")
     ap.add_argument("--list", action="store_true", help="print the spans and stop")
+    ap.add_argument("--backend", choices=["apple", "ollama"], default="apple")
+    ap.add_argument("--model", default="qwen2.5-coder:1.5b-base", help="Ollama model, with --backend ollama")
     ap.add_argument("--regrade", metavar="FILE", help="regrade a recorded run with the current cleanup")
     args = ap.parse_args()
     if args.regrade:
@@ -280,13 +366,7 @@ async def main():
             print(f"--- {s['task']['id']} line {s['line']} ({s['size']} lines)\n{s['expected']}")
         return
 
-    import apple_fm_sdk as fm
-
-    from run_eval import framework_version
-    model = fm.SystemLanguageModel()
-    available, reason = model.is_available()
-    if not available:
-        raise SystemExit(f"Model not available: {reason}")
+    backend = OllamaBackend(args.model) if args.backend == "ollama" else AppleBackend()
 
     out_path = ROOT / "results" / f"complete-{datetime.now():%Y%m%d-%H%M%S}.jsonl"
     rows = []
@@ -299,16 +379,14 @@ async def main():
         f.write(json.dumps({
             "type": "run", "started": datetime.now().isoformat(), "spans": len(spans),
             "os": {k: v.strip() for k, v in os_info.items()}, "machine": platform.machine(),
-            "sdk_version": importlib.metadata.version("apple-fm-sdk"), "framework_version": framework_version(),
-            "context_size": model.context_size, "sampling": "greedy", "max_tokens": MAX_TOKENS,
+            "sdk_version": importlib.metadata.version("apple-fm-sdk"), **backend.info,
+            "sampling": "greedy", "max_tokens": MAX_TOKENS,
             "context": args.context, "sizes": sizes, "per_size": args.per_size, "heldout": args.heldout,
         }) + "\n")
         print(f"Logging to {out_path.relative_to(ROOT)}")
         for s in spans:
             task = s["task"]
-            prompt = build_prompt(s, args.context)
-            prompt_tokens = await model.token_count(prompt)
-            raw, ttft, total, error = await complete(model, prompt)
+            raw, ttft, total, error, prompt_tokens = await backend.complete(s, args.context)
             text, notes = postprocess(raw, s["prefix"], s["suffix"])
             status = "model_error" if error and not raw else (await asyncio.to_thread(
                 grade, task, s["prefix"] + text + s["suffix"]))["status"]

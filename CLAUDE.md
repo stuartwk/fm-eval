@@ -367,6 +367,17 @@ model's tests against mutants, for when existing tests would catch them.
   ignores variables just above the cursor, wrong simple logic, often
   skips the cursor line and writes the next. Fixing a cleanup gap (echoed
   <CURSOR>) and regrading changed no pass counts.
+- Inline completion reference (2026-12-20, complete.py --backend ollama,
+  results/complete-20261220-222955 and -223248): the same 86 spans on
+  qwen2.5-coder:1.5b-base (Q4_K_M, 1 GB) in Ollama 0.40.25, through its
+  fill-in-the-middle API (real prefix and suffix; context files as
+  comments before the prefix), temperature 0. File only: 58/86 (67%; 1
+  line 46/58, 3 lines 12/28), median 0.3s, p90 1.1s. Plus context: 67/86
+  (78%), median 0.4s. So the spans are fair and the gap is the model:
+  Apple's model gets 5/86 and 10/86. Qwen's misses are near ones (wrong
+  message or error code, o.User for o.UserID, helpers called with too few
+  arguments, 3-line completions that stop a line early). Refactoring
+  complete.py into backends left Apple's greedy outputs byte-identical.
 - Negative result (2026-10-06): a did-you-mean rename repair (unknown
   attribute or identifier -> closest valid name) fired 7 times on recorded
   outputs and rescued 0: each renamed call was still wrong (missing
