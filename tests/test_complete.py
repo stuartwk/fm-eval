@@ -2,7 +2,7 @@
 
 import unittest
 
-from complete import candidate_spans, normalize, postprocess, split_at
+from complete import candidate_spans, fim_prefix, normalize, postprocess, split_at
 
 GO = [
     "package shop",                                       # 0
@@ -83,6 +83,21 @@ class TestPostprocess(unittest.TestCase):
 
     def test_normalize_ignores_whitespace(self):
         self.assertEqual(normalize("a :=  b\n\tc"), normalize("a := b c"))
+
+
+class TestFimPrefix(unittest.TestCase):
+    def test_without_context_the_prefix_is_unchanged(self):
+        span = {"task": {"lang": "go", "target": "x.go", "context": ["respond.go"]}, "prefix": "package shop\n\t"}
+        self.assertEqual(fim_prefix(span, False), "package shop\n\t")
+
+    def test_context_files_come_first_as_comments(self):
+        task = {"lang": "python", "target": "order_handlers.py", "context": ["ids.py", "missing.py"]}
+        out = fim_prefix({"task": task, "prefix": "def f():\n    "}, True)
+        self.assertTrue(out.startswith("# Path: ids.py\n# "))
+        self.assertTrue(out.endswith("\n\n# Path: order_handlers.py\ndef f():\n    "))
+        self.assertNotIn("missing.py", out)  # files that do not exist are skipped
+        body = out.split("# Path: order_handlers.py")[0]
+        self.assertTrue(all(ln.startswith("#") for ln in body.strip().split("\n")))
 
 
 if __name__ == "__main__":

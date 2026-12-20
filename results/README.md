@@ -55,10 +55,14 @@ Console output: `full-run-console.txt` (Go), `python-run-console.txt`.
 
 ## Inline completion (`complete.py`, 2026-12-20, greedy)
 
+Apple's on-device model first, then a fill-in-the-middle code model for reference.
+
 | File | What | Result |
 |---|---|---|
 | `complete-20261220-173731` | 86 spans, the file being edited only | 5/86 |
 | `complete-20261220-174113` | Same spans plus the context files | 10/86 |
+| `complete-20261220-222955` | Qwen2.5-Coder 1.5B base in Ollama, the file being edited only | 58/86 |
+| `complete-20261220-223248` | Same, plus the context files | 67/86 |
 
 ## Other experiments
 
