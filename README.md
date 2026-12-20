@@ -85,25 +85,37 @@ tasks (p = 0.008).
 - The gain is limited to edit kinds with a recipe. Test-writing and new
   files still score 0.
 
-### Inline completion: not usable as editor autocomplete
+### Inline completion: Apple's model no, a free 1 GB code model yes
 
 Could the model fill in code at the cursor, like autocomplete in Zed or VS
 Code? `complete.py` blanks out 1 or 3 lines of code in the hand-written
 solutions (86 spans whose removal fails the hidden tests), sends the text
 before and after the cursor, and grades the filled-in file with the hidden
-tests. Greedy, one run.
+tests. Greedy, one run. For comparison, the same spans go to
+Qwen2.5-Coder 1.5B (base, 4-bit, a 1 GB download) running locally in
+Ollama, a small open model trained for fill-in-the-middle.
 
-| Prompt | 1 line | 3 lines | All | Latency (median, 90th pct) |
+| Model and prompt | 1 line | 3 lines | All | Latency (median, 90th pct) |
 |---|---|---|---|---|
-| The file being edited only, as an editor sends it | 5/58 (9%) | 0/28 | 5/86 (6%) | 0.8s, 1.8s |
-| Plus the hand-picked context files | 8/58 (14%) | 2/28 (7%) | 10/86 (12%) | 1.8s, 3.3s |
+| Apple on-device, the file being edited only | 5/58 (9%) | 0/28 | 5/86 (6%) | 0.8s, 1.8s |
+| Apple on-device, plus context files | 8/58 (14%) | 2/28 (7%) | 10/86 (12%) | 1.8s, 3.3s |
+| Qwen2.5-Coder 1.5B, the file being edited only | 46/58 (79%) | 12/28 (43%) | **58/86 (67%)** | 0.3s, 1.1s |
+| Qwen2.5-Coder 1.5B, plus context files | 50/58 (86%) | 17/28 (61%) | **67/86 (78%)** | 0.4s, 1.3s |
 
-Speed is fine for autocomplete; the completions are not. The model invents
-APIs (`http.Error`, `r.ParseForm()`, `s.totalUsers()`), ignores variables
-defined just above the cursor, gets simple logic wrong (`p.Stock - delta`
-for `+= delta`), and often skips the line at the cursor and writes the one
-after it. It has no fill-in-the-middle training, and the SDK has no
-completion API, so the request is a chat prompt with a `<CURSOR>` marker.
+Apple's model is fast enough but wrong: it invents APIs (`http.Error`,
+`r.ParseForm()`, `s.totalUsers()`), ignores variables defined just above
+the cursor, gets simple logic wrong, and often skips the line at the
+cursor and writes the one after it. It has no fill-in-the-middle training
+and the SDK has no completion API, so its request is a chat prompt with a
+`<CURSOR>` marker. Qwen gets the real prefix and suffix and is both more
+accurate and faster. Its misses are near ones: a wrong error message, a
+field name from habit (`o.User` for `o.UserID`), or a 3-line completion
+that stops a line early, which the hidden tests count as a failure but an
+editor would finish on the next suggestion.
+
+For local, free autocomplete today, use a fill-in-the-middle code model
+(Ollama with `qwen2.5-coder:1.5b-base`; Zed supports Ollama for edit
+predictions), not Apple's built-in model.
 
 ### Best-of-n and a tool-calling agent: neither beats the plain config
 
@@ -195,6 +207,8 @@ Code, and that file doubled as its working instructions.
 - Python 3.11+ with `apple-fm-sdk` 0.2.3 (results before 2026-12-19 used 0.2.1)
 - Go 1.25 (for the Go fixture and the `tools/` helpers, which the harness
   builds on first use)
+- Optional, for `complete.py --backend ollama`: [Ollama](https://ollama.com)
+  with `ollama pull qwen2.5-coder:1.5b-base`
 
 ```sh
 python3 -m venv .venv
@@ -284,7 +298,7 @@ the finding it supports.
 | `verify_tasks.py` | Checks solutions pass and fixtures fail. |
 | `regrade.py` | Regrades recorded outputs after a harness change. |
 | `track.py` | Records runs per OS and SDK build and compares each build with the last. |
-| `complete.py` | Inline completion at a cursor, graded by the hidden tests, with latency. |
+| `complete.py` | Inline completion at a cursor, graded by the hidden tests, with latency; Apple's model or one served by Ollama. |
 | `retry_ab.py` | Compares retry styles on the same failed first attempts. |
 | `tag_failures.py` | Heuristic failure tags per config and tier. |
 | `recipes.py` | Edit recipes: the model routes and fills slots, the harness writes the code. |
