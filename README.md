@@ -198,8 +198,7 @@ this model would be a library of edit recipes with the model as the layer
 that reads the request, not a model that writes code.
 
 `CLAUDE.md` holds the full, dated research log with every finding and the
-reasoning behind each harness change. The project was built with Claude
-Code, and that file doubled as its working instructions.
+reasoning behind each harness change.
 
 ## Requirements
 
